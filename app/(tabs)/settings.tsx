@@ -1,16 +1,119 @@
 // app/(tabs)/settings.tsx
-// LUMINA — Ayarlar Ekranı (yakında)
+// LUMINA — Ayarlar Ekranı
  
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Switch,
+} from 'react-native';
 import { colors } from '@/constants/colors';
+import { APP_CONFIG } from '@/constants/config';
  
 export default function SettingsScreen() {
+  const [conflictCheck, setConflictCheck] = useState(APP_CONFIG.CONFLICT_CHECK);
+  const [autoDelegate, setAutoDelegate] = useState(APP_CONFIG.AI_AUTO_DELEGATE);
+  const [notifications, setNotifications] = useState(true);
+ 
   return (
-    <View style={styles.container}>
-      <Text style={styles.text}>⚙️ Ayarlar</Text>
-      <Text style={styles.sub}>Yakında burada olacak...</Text>
-    </View>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+ 
+      {/* ─── Profil Kartı ────────────────────────────── */}
+      <View style={styles.profileCard}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>S</Text>
+        </View>
+        <View>
+          <Text style={styles.profileName}>Selin Yalçın</Text>
+          <Text style={styles.profileRole}>👑 Proje Yöneticisi</Text>
+        </View>
+      </View>
+ 
+      {/* ─── AI Ayarları ─────────────────────────────── */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>🤖 AI Ayarları</Text>
+ 
+        <View style={styles.settingRow}>
+          <View style={styles.settingInfo}>
+            <Text style={styles.settingLabel}>Çakışma Kontrolü</Text>
+            <Text style={styles.settingDesc}>Deadline çakışmalarını otomatik tespit et</Text>
+          </View>
+          <Switch
+            value={conflictCheck}
+            onValueChange={setConflictCheck}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={colors.textPrimary}
+          />
+        </View>
+ 
+        <View style={styles.divider} />
+ 
+        <View style={styles.settingRow}>
+          <View style={styles.settingInfo}>
+            <Text style={styles.settingLabel}>Otomatik Delegasyon</Text>
+            <Text style={styles.settingDesc}>AI mesajdan kişiyi otomatik ata</Text>
+          </View>
+          <Switch
+            value={autoDelegate}
+            onValueChange={setAutoDelegate}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={colors.textPrimary}
+          />
+        </View>
+      </View>
+ 
+      {/* ─── Bildirim Ayarları ───────────────────────── */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>🔔 Bildirimler</Text>
+ 
+        <View style={styles.settingRow}>
+          <View style={styles.settingInfo}>
+            <Text style={styles.settingLabel}>Push Bildirimleri</Text>
+            <Text style={styles.settingDesc}>Deadline uyarıları ve görev güncellemeleri</Text>
+          </View>
+          <Switch
+            value={notifications}
+            onValueChange={setNotifications}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={colors.textPrimary}
+          />
+        </View>
+      </View>
+ 
+      {/* ─── Uygulama Hakkında ───────────────────────── */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>ℹ️ Hakkında</Text>
+ 
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Uygulama</Text>
+          <Text style={styles.infoValue}>{APP_CONFIG.NAME}</Text>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Sürüm</Text>
+          <Text style={styles.infoValue}>{APP_CONFIG.VERSION}</Text>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Geliştirici</Text>
+          <Text style={styles.infoValue}>Selin Yalçın</Text>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>AI Model</Text>
+          <Text style={styles.infoValue}>Gemini Flash</Text>
+        </View>
+      </View>
+ 
+      {/* ─── Çıkış ───────────────────────────────────── */}
+      <TouchableOpacity style={styles.logoutBtn}>
+        <Text style={styles.logoutText}>🚪 Çıkış Yap</Text>
+      </TouchableOpacity>
+ 
+    </ScrollView>
   );
 }
  
@@ -18,18 +121,105 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  content: {
+    padding: 16,
+    gap: 16,
+    paddingBottom: 32,
+  },
+  profileCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
   },
-  text: {
+  avatarText: {
     color: colors.textPrimary,
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '700',
   },
-  sub: {
+  profileName: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  profileRole: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  section: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sectionTitle: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  settingInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  settingLabel: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  settingDesc: {
+    color: colors.textSecondary,
+    fontSize: 12,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  infoLabel: {
     color: colors.textSecondary,
     fontSize: 14,
   },
+  infoValue: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  logoutBtn: {
+    backgroundColor: colors.danger,
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+  },
+  logoutText: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });
- 
