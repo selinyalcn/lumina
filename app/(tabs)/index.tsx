@@ -1,25 +1,31 @@
-// app/(tabs)/index.tsx
-// LUMINA — Ana Kanban Board Ekranı
- 
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { colors } from '@/constants/colors';
-import KanbanBoard from '@/components/kanban/KanbanBoard';
- 
-// Geçici proje ID — ileride auth ile kullanıcıya özel olacak
-const PROJECT_ID = 'lumina-demo-project';
- 
+
 export default function HomeScreen() {
   return (
     <View style={styles.container}>
-      <KanbanBoard projectId={PROJECT_ID} />
+      <Text style={styles.text}>⚡ LUMINA</Text>
+      <Text style={styles.sub}>Uygulama çalışıyor!</Text>
     </View>
   );
 }
- 
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  text: {
+    color: colors.primary,
+    fontSize: 32,
+    fontWeight: '800',
+  },
+  sub: {
+    color: colors.textSecondary,
+    fontSize: 14,
   },
 });
