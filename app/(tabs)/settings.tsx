@@ -1,22 +1,48 @@
 // app/(tabs)/settings.tsx
 // LUMINA — Ayarlar Ekranı
  
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, Switch, Alert,
+  TouchableOpacity, Switch, Alert, ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { signOut } from 'firebase/auth';
+import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/services/firebase/firebaseConfig';
+import { getUserProfile } from '@/services/firebase/usersService';
 import { colors } from '@/constants/colors';
 import { APP_CONFIG } from '@/constants/config';
+import { getInitials } from '@/utils/formatters';
+ 
+const ROLE_LABELS: Record<string, string> = {
+  manager: '👑 Proje Yöneticisi',
+  dev: '💻 Geliştirici',
+  design: '🎨 Tasarımcı',
+  qa: '🧪 Test Uzmanı',
+};
  
 export default function SettingsScreen() {
   const router = useRouter();
   const [conflictCheck, setConflictCheck] = useState(APP_CONFIG.CONFLICT_CHECK);
   const [autoDelegate, setAutoDelegate] = useState(APP_CONFIG.AI_AUTO_DELEGATE);
   const [notifications, setNotifications] = useState(true);
+  const [userProfile, setUserProfile] = useState<any>(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+ 
+  // ─── Firebase'den kullanıcı bilgisini çek ────────────────
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        const profile = await getUserProfile(user.uid);
+        setUserProfile(profile || {
+          displayName: user.displayName || 'Kullanıcı',
+          role: 'dev',
+        });
+      }
+      setLoadingProfile(false);
+    });
+    return () => unsubscribe();
+  }, []);
  
   const handleLogout = async () => {
     try {
@@ -32,13 +58,23 @@ export default function SettingsScreen() {
  
       {/* ─── Profil Kartı ────────────────────────────── */}
       <View style={styles.profileCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>S</Text>
-        </View>
-        <View>
-          <Text style={styles.profileName}>Selin Yalçın</Text>
-          <Text style={styles.profileRole}>👑 Proje Yöneticisi</Text>
-        </View>
+        {loadingProfile ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {getInitials(userProfile?.displayName || 'U')}
+              </Text>
+            </View>
+            <View>
+              <Text style={styles.profileName}>{userProfile?.displayName || 'Kullanıcı'}</Text>
+              <Text style={styles.profileRole}>
+                {ROLE_LABELS[userProfile?.role] || '💻 Geliştirici'}
+              </Text>
+            </View>
+          </>
+        )}
       </View>
  
       {/* ─── AI Ayarları ─────────────────────────────── */}
@@ -103,7 +139,7 @@ export default function SettingsScreen() {
         <View style={styles.divider} />
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Geliştirici</Text>
-          <Text style={styles.infoValue}>Selin Yalçın</Text>
+          <Text style={styles.infoValue}>{userProfile?.displayName || 'Kullanıcı'}</Text>
         </View>
         <View style={styles.divider} />
         <View style={styles.infoRow}>
@@ -125,27 +161,20 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16, gap: 16, paddingBottom: 32 },
   profileCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.surface, borderRadius: 16, padding: 20,
+    flexDirection: 'row', alignItems: 'center', gap: 16,
+    borderWidth: 1, borderColor: colors.border,
   },
   avatar: {
     width: 56, height: 56, borderRadius: 28,
-    backgroundColor: colors.primary,
-    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
   },
   avatarText: { color: colors.textPrimary, fontSize: 24, fontWeight: '700' },
   profileName: { color: colors.textPrimary, fontSize: 18, fontWeight: '700' },
   profileRole: { color: colors.textSecondary, fontSize: 13, marginTop: 2 },
   section: {
-    backgroundColor: colors.surface,
-    borderRadius: 16, padding: 16, gap: 12,
-    borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.surface, borderRadius: 16, padding: 16,
+    gap: 12, borderWidth: 1, borderColor: colors.border,
   },
   sectionTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 4 },
   settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
@@ -156,9 +185,6 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   infoLabel: { color: colors.textSecondary, fontSize: 14 },
   infoValue: { color: colors.textPrimary, fontSize: 14, fontWeight: '600' },
-  logoutBtn: {
-    backgroundColor: colors.danger,
-    borderRadius: 12, padding: 16, alignItems: 'center',
-  },
+  logoutBtn: { backgroundColor: colors.danger, borderRadius: 12, padding: 16, alignItems: 'center' },
   logoutText: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
 });

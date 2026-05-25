@@ -3,18 +3,12 @@
  
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-  ScrollView,
+  View, Text, StyleSheet, TextInput,
+  TouchableOpacity, KeyboardAvoidingView,
+  Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, signOut } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { auth, db } from '@/services/firebase/firebaseConfig';
 import { colors } from '@/constants/colors';
@@ -66,7 +60,12 @@ export default function RegisterScreen() {
         createdAt: new Date(),
       });
  
-     router.replace('/(auth)/login');
+      // Kayıt sonrası otomatik login'i engelle → signOut yap
+      await signOut(auth);
+ 
+      // Login ekranına yönlendir
+      router.replace('/(auth)/login');
+ 
     } catch (err: any) {
       setError('Kayıt başarısız. Bu email zaten kullanımda olabilir.');
     } finally {
@@ -80,14 +79,11 @@ export default function RegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView contentContainerStyle={styles.content}>
- 
-        {/* Başlık */}
         <View style={styles.header}>
           <Text style={styles.appName}>⚡ LUMINA</Text>
           <Text style={styles.title}>Hesap Oluştur</Text>
         </View>
  
-        {/* Form */}
         <View style={styles.form}>
           <TextInput
             style={styles.input}
@@ -114,22 +110,15 @@ export default function RegisterScreen() {
             secureTextEntry
           />
  
-          {/* Rol Seçimi */}
           <Text style={styles.roleLabel}>Rolünü Seç:</Text>
           <View style={styles.roleGrid}>
             {ROLES.map((role) => (
               <TouchableOpacity
                 key={role.value}
-                style={[
-                  styles.roleBtn,
-                  selectedRole === role.value && styles.roleBtnActive,
-                ]}
+                style={[styles.roleBtn, selectedRole === role.value && styles.roleBtnActive]}
                 onPress={() => setSelectedRole(role.value)}
               >
-                <Text style={[
-                  styles.roleBtnText,
-                  selectedRole === role.value && styles.roleBtnTextActive,
-                ]}>
+                <Text style={[styles.roleBtnText, selectedRole === role.value && styles.roleBtnTextActive]}>
                   {role.label}
                 </Text>
               </TouchableOpacity>
@@ -138,11 +127,7 @@ export default function RegisterScreen() {
  
           {error && <Text style={styles.errorText}>{error}</Text>}
  
-          <TouchableOpacity
-            style={styles.registerBtn}
-            onPress={handleRegister}
-            disabled={loading}
-          >
+          <TouchableOpacity style={styles.registerBtn} onPress={handleRegister} disabled={loading}>
             {loading
               ? <ActivityIndicator color={colors.textPrimary} />
               : <Text style={styles.registerText}>Kayıt Ol</Text>
@@ -155,104 +140,38 @@ export default function RegisterScreen() {
             </Text>
           </TouchableOpacity>
         </View>
- 
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
  
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: 24,
-    gap: 32,
-    paddingBottom: 48,
-  },
-  header: {
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 40,
-  },
-  appName: {
-    color: colors.primary,
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  title: {
-    color: colors.textPrimary,
-    fontSize: 28,
-    fontWeight: '800',
-  },
-  form: {
-    gap: 14,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  content: { padding: 24, gap: 32, paddingBottom: 48 },
+  header: { alignItems: 'center', gap: 8, paddingTop: 40 },
+  appName: { color: colors.primary, fontSize: 24, fontWeight: '800' },
+  title: { color: colors.textPrimary, fontSize: 28, fontWeight: '800' },
+  form: { gap: 14 },
   input: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 16,
-    color: colors.textPrimary,
-    fontSize: 15,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.surface, borderRadius: 12,
+    padding: 16, color: colors.textPrimary, fontSize: 15,
+    borderWidth: 1, borderColor: colors.border,
   },
-  roleLabel: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  roleGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
+  roleLabel: { color: colors.textSecondary, fontSize: 14, fontWeight: '600', marginTop: 4 },
+  roleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   roleBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  roleBtnActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary + '22',
-  },
-  roleBtnText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  roleBtnTextActive: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-  errorText: {
-    color: colors.danger,
-    fontSize: 13,
-    textAlign: 'center',
-  },
+  roleBtnActive: { borderColor: colors.primary, backgroundColor: colors.primary + '22' },
+  roleBtnText: { color: colors.textSecondary, fontSize: 13 },
+  roleBtnTextActive: { color: colors.primary, fontWeight: '700' },
+  errorText: { color: colors.danger, fontSize: 13, textAlign: 'center' },
   registerBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 8,
+    backgroundColor: colors.primary, borderRadius: 12,
+    padding: 16, alignItems: 'center', marginTop: 8,
   },
-  registerText: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  loginLink: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  loginLinkBold: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
+  registerText: { color: colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  loginLink: { color: colors.textSecondary, fontSize: 14, textAlign: 'center' },
+  loginLinkBold: { color: colors.primary, fontWeight: '700' },
 });
