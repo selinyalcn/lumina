@@ -3,20 +3,29 @@
  
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Switch,
+  View, Text, StyleSheet, ScrollView,
+  TouchableOpacity, Switch, Alert,
 } from 'react-native';
+import { useRouter } from 'expo-router';
+import { signOut } from 'firebase/auth';
+import { auth } from '@/services/firebase/firebaseConfig';
 import { colors } from '@/constants/colors';
 import { APP_CONFIG } from '@/constants/config';
  
 export default function SettingsScreen() {
+  const router = useRouter();
   const [conflictCheck, setConflictCheck] = useState(APP_CONFIG.CONFLICT_CHECK);
   const [autoDelegate, setAutoDelegate] = useState(APP_CONFIG.AI_AUTO_DELEGATE);
   const [notifications, setNotifications] = useState(true);
+ 
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.replace('/(auth)/login');
+    } catch (error) {
+      Alert.alert('Hata', 'Çıkış yapılamadı.');
+    }
+  };
  
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -35,7 +44,6 @@ export default function SettingsScreen() {
       {/* ─── AI Ayarları ─────────────────────────────── */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🤖 AI Ayarları</Text>
- 
         <View style={styles.settingRow}>
           <View style={styles.settingInfo}>
             <Text style={styles.settingLabel}>Çakışma Kontrolü</Text>
@@ -48,9 +56,7 @@ export default function SettingsScreen() {
             thumbColor={colors.textPrimary}
           />
         </View>
- 
         <View style={styles.divider} />
- 
         <View style={styles.settingRow}>
           <View style={styles.settingInfo}>
             <Text style={styles.settingLabel}>Otomatik Delegasyon</Text>
@@ -65,10 +71,9 @@ export default function SettingsScreen() {
         </View>
       </View>
  
-      {/* ─── Bildirim Ayarları ───────────────────────── */}
+      {/* ─── Bildirimler ─────────────────────────────── */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🔔 Bildirimler</Text>
- 
         <View style={styles.settingRow}>
           <View style={styles.settingInfo}>
             <Text style={styles.settingLabel}>Push Bildirimleri</Text>
@@ -83,10 +88,9 @@ export default function SettingsScreen() {
         </View>
       </View>
  
-      {/* ─── Uygulama Hakkında ───────────────────────── */}
+      {/* ─── Hakkında ────────────────────────────────── */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>ℹ️ Hakkında</Text>
- 
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Uygulama</Text>
           <Text style={styles.infoValue}>{APP_CONFIG.NAME}</Text>
@@ -109,7 +113,7 @@ export default function SettingsScreen() {
       </View>
  
       {/* ─── Çıkış ───────────────────────────────────── */}
-      <TouchableOpacity style={styles.logoutBtn}>
+      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
         <Text style={styles.logoutText}>🚪 Çıkış Yap</Text>
       </TouchableOpacity>
  
@@ -118,15 +122,8 @@ export default function SettingsScreen() {
 }
  
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 32,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  content: { padding: 16, gap: 16, paddingBottom: 32 },
   profileCard: {
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -138,88 +135,30 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 56, height: 56, borderRadius: 28,
     backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: {
-    color: colors.textPrimary,
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  profileName: {
-    color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  profileRole: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    marginTop: 2,
-  },
+  avatarText: { color: colors.textPrimary, fontSize: 24, fontWeight: '700' },
+  profileName: { color: colors.textPrimary, fontSize: 18, fontWeight: '700' },
+  profileRole: { color: colors.textSecondary, fontSize: 13, marginTop: 2 },
   section: {
     backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 16, padding: 16, gap: 12,
+    borderWidth: 1, borderColor: colors.border,
   },
-  sectionTitle: {
-    color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  settingInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  settingLabel: {
-    color: colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  settingDesc: {
-    color: colors.textSecondary,
-    fontSize: 12,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  infoLabel: {
-    color: colors.textSecondary,
-    fontSize: 14,
-  },
-  infoValue: {
-    color: colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  sectionTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  settingInfo: { flex: 1, gap: 2 },
+  settingLabel: { color: colors.textPrimary, fontSize: 14, fontWeight: '600' },
+  settingDesc: { color: colors.textSecondary, fontSize: 12 },
+  divider: { height: 1, backgroundColor: colors.border },
+  infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  infoLabel: { color: colors.textSecondary, fontSize: 14 },
+  infoValue: { color: colors.textPrimary, fontSize: 14, fontWeight: '600' },
   logoutBtn: {
     backgroundColor: colors.danger,
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
+    borderRadius: 12, padding: 16, alignItems: 'center',
   },
-  logoutText: {
-    color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
+  logoutText: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
 });

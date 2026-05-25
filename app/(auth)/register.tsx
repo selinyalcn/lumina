@@ -66,7 +66,7 @@ export default function RegisterScreen() {
         createdAt: new Date(),
       });
  
-      router.replace('/(tabs)');
+     router.replace('/(auth)/login');
     } catch (err: any) {
       setError('Kayıt başarısız. Bu email zaten kullanımda olabilir.');
     } finally {
