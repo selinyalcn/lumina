@@ -6,7 +6,8 @@ import { GeminiTaskOutput, CreateTaskInput } from '../../types/Task';
 // ─── GeminiTaskOutput → CreateTaskInput ──────────────────────
 export const parseGeminiOutput = (
   output: GeminiTaskOutput,
-  projectId: string
+  projectId: string,
+  assigneeId: string
 ): CreateTaskInput => {
  
   // Tarih string'ini Date objesine çevir
@@ -27,6 +28,7 @@ export const parseGeminiOutput = (
   return {
     title: output.title,
     description: output.description,
+    assigneeId,
     assigneeDisplayName: output.assignee,
     deadline: finalDeadline,
     priority: output.priority,

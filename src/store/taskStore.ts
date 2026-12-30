@@ -34,7 +34,7 @@ interface TaskStore {
   rejectPendingTask: () => void;
  
   // AI çıktısından görev oluştur (çakışma kontrolü dahil)
-  setPendingTask: (task: CreateTaskInput, assigneeId: string) => void;
+  setPendingTask: (task: CreateTaskInput) => void;
  
   // Görev durumunu güncelle (Kanban drag & drop)
   moveTask: (taskId: string, newStatus: TaskStatus) => Promise<void>;
@@ -61,16 +61,25 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
  
   // ─── Firebase Gerçek Zamanlı Dinleyici ───────────────────
   subscribeToProject: (projectId) => {
-    set({ loading: true });
+    set({ loading: true, error: null });
     const unsubscribe = subscribeToTasks(projectId, (tasks) => {
       set({ tasks, loading: false });
+    }, () => {
+      set({ loading: false, error: 'Görevler yüklenemedi. Firestore kurallarını kontrol et.' });
     });
     return unsubscribe;
   },
  
   // ─── AI Görev Onay Akışı ─────────────────────────────────
-  setPendingTask: (task, assigneeId) => {
+  setPendingTask: (task) => {
     const { tasks } = get();
+    const { assigneeId } = task;
+ 
+    // Kimseye atanmamış görevde çakışma aranmaz
+    if (!assigneeId) {
+      set({ pendingTask: task, conflictWarning: null });
+      return;
+    }
  
     // Çakışma kontrolü
     const conflict = detectConflict(task.deadline, assigneeId, tasks);

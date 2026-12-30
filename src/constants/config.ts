@@ -4,8 +4,8 @@
 // ─── Gemini Pro API ──────────────────────────────────────────
 export const GEMINI_CONFIG = {
   API_KEY: process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '',
-  MODEL: 'gemini-3-flash',
-  MAX_TOKENS: 1024,
+  MODEL: 'gemini-3.6-flash',
+  MAX_TOKENS: 4096,
   TEMPERATURE: 0.2,  // Düşük = daha tutarlı JSON çıktısı
 };
  
@@ -25,6 +25,9 @@ export const COLLECTIONS = {
   TASKS:    'tasks',
   PROJECTS: 'projects',
 };
+ 
+// ─── Aktif Proje ─────────────────────────────────────────────
+export const PROJECT_ID = 'lumina-demo-project';
  
 // ─── Kanban Kolonları ────────────────────────────────────────
 export const KANBAN_COLUMNS = [

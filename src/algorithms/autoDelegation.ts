@@ -9,6 +9,24 @@ export const extractAssignee = (message: string): string | null => {
   return match ? `@${match[1]}` : null;
 };
  
+// ─── İsmi Karşılaştırma İçin Sadeleştir ─────────────────────
+// "@Ayşe Yılmaz" ve "ayşeyılmaz" aynı kişi sayılır
+const normalizeName = (name: string): string =>
+  name.replace(/[@\s]/g, '').toLocaleLowerCase('tr-TR');
+ 
+// ─── Atanan İsimden Kullanıcı ID'si Bul ──────────────────────
+export const resolveAssigneeId = (
+  assignee: string,
+  users: { uid: string; displayName: string }[]
+): string => {
+  const name = normalizeName(assignee ?? '');
+  if (!name || name === normalizeName('Atanmadı')) return '';
+ 
+  const match = users.find((u) => normalizeName(u.displayName ?? '') === name);
+  // Kayıtlı değilse isimden sabit bir anahtar üret (çakışma kontrolü yine çalışsın)
+  return match ? match.uid : `name:${name}`;
+};
+ 
 // ─── Role Göre Görev Kategorisi ──────────────────────────────
 export const getTaskCategoryByRole = (role: TeamRole): string[] => {
   switch (role) {

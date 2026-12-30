@@ -3,12 +3,10 @@ import { View, StyleSheet } from 'react-native';
 import { colors } from '@/constants/colors';
 import KanbanBoard from '@/components/kanban/KanbanBoard';
 
-const PROJECT_ID = 'lumina-demo-project';
-
 export default function HomeScreen() {
   return (
     <View style={styles.container}>
-      <KanbanBoard projectId={PROJECT_ID} />
+      <KanbanBoard />
     </View>
   );
 }

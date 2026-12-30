@@ -14,12 +14,11 @@ import {
   Platform,
 } from 'react-native';
 import { colors } from '@/constants/colors';
+import { PROJECT_ID } from '@/constants/config';
+import { auth } from '@/services/firebase/firebaseConfig';
 import { useGemini } from '@/hooks/useGemini';
 import { useTaskStore } from '@/store/taskStore';
  
-// Geçici sabit değerler — ileride auth ile gelecek
-const PROJECT_ID = 'lumina-demo-project';
-const ASSIGNEE_ID = 'user-001';
  
 interface ChatMessage {
   id: string;
@@ -38,7 +37,7 @@ export default function ChatScreen() {
       timestamp: new Date(),
     },
   ]);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
  
   const { isLoading, error, processMessage } = useGemini();
   const { pendingTask, conflictWarning, approvePendingTask, rejectPendingTask } = useTaskStore();
@@ -58,7 +57,7 @@ export default function ChatScreen() {
     setMessage('');
  
     // Gemini'ye gönder
-    await processMessage(message, PROJECT_ID, ASSIGNEE_ID);
+    await processMessage(message, PROJECT_ID);
  
     // AI cevabı ekle
     const aiMsg: ChatMessage = {
@@ -74,7 +73,7 @@ export default function ChatScreen() {
  
   // ─── Onayla ──────────────────────────────────────────────
   const handleApprove = async () => {
-    await approvePendingTask(ASSIGNEE_ID);
+    await approvePendingTask(auth.currentUser?.uid ?? '');
     const msg: ChatMessage = {
       id: Date.now().toString(),
       text: '✅ Görev başarıyla oluşturuldu ve Kanban Board\'a eklendi!',

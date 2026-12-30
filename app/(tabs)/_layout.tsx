@@ -31,7 +31,7 @@ export default function TabLayout() {
           title: 'Board',
           headerTitle: '⚡ LUMINA',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="grid-outline" size={size} color={color} />
+            <Ionicons name="grid-outline" size={size} color={color as string} />
           ),
         }}
       />
@@ -43,7 +43,7 @@ export default function TabLayout() {
           title: 'AI Komut',
           headerTitle: '🤖 AI Komut Merkezi',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubble-ellipses-outline" size={size} color={color} />
+            <Ionicons name="chatbubble-ellipses-outline" size={size} color={color as string} />
           ),
         }}
       />
@@ -55,7 +55,7 @@ export default function TabLayout() {
           title: 'Analiz',
           headerTitle: '📊 Analiz & Rapor',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bar-chart-outline" size={size} color={color} />
+            <Ionicons name="bar-chart-outline" size={size} color={color as string} />
           ),
         }}
       />
@@ -67,7 +67,7 @@ export default function TabLayout() {
           title: 'Ayarlar',
           headerTitle: '⚙️ Ayarlar',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
+            <Ionicons name="settings-outline" size={size} color={color as string} />
           ),
         }}
       />

@@ -73,6 +73,7 @@ export interface Task {
 export interface CreateTaskInput {
   title: string;
   description: string;
+  assigneeId: string;          // Kayıtlı kullanıcının uid'si, yoksa isimden türetilen anahtar
   assigneeDisplayName: string; // @TasarimciAli gibi
   deadline: Date;
   priority: TaskPriority;

@@ -1,7 +1,7 @@
 // app/(tabs)/stats.tsx
 // LUMINA — Analiz & Rapor Ekranı
  
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -12,15 +12,8 @@ import { colors } from '@/constants/colors';
 import { useTaskStore } from '@/store/taskStore';
 import { calculateEfficiency } from '@/algorithms/efficiencyCalculator';
  
-const PROJECT_ID = 'lumina-demo-project';
- 
 export default function StatsScreen() {
-  const { tasks, subscribeToProject } = useTaskStore();
- 
-  useEffect(() => {
-    const unsubscribe = subscribeToProject(PROJECT_ID);
-    return () => unsubscribe();
-  }, []);
+  const { tasks } = useTaskStore();
  
   const efficiency = calculateEfficiency(tasks);
   const maxBar = Math.max(...efficiency.weeklyData.map((d) => d.completed + d.inProgress + d.overdue), 1);

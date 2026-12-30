@@ -7,6 +7,8 @@ import { StatusBar } from 'expo-status-bar';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '@/services/firebase/firebaseConfig';
 import { colors } from '@/constants/colors';
+import { PROJECT_ID } from '@/constants/config';
+import { useTaskStore } from '@/store/taskStore';
  
 export default function RootLayout() {
   const [user, setUser] = useState<User | null>(null);
@@ -35,6 +37,13 @@ export default function RootLayout() {
       router.replace('/(tabs)');
     }
   }, [user, loading, segments]);
+ 
+  // Görevleri tek yerden dinle: pano, detay ve çakışma kontrolü aynı veriyi kullanır
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    return useTaskStore.getState().subscribeToProject(PROJECT_ID);
+  }, [uid]);
  
   return (
     <>

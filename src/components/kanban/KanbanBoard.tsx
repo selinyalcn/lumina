@@ -1,39 +1,26 @@
 // src/components/kanban/KanbanBoard.tsx
 // LUMINA — Ana Kanban Board
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Task } from '@/types/Task';
-import { subscribeToTasks } from '@/services/firebase/tasksService';
+import { useTaskStore } from '@/store/taskStore';
 import { colors } from '@/constants/colors';
 import { KANBAN_COLUMNS } from '@/constants/config';
 import KanbanColumn from './KanbanColumn';
 
-interface KanbanBoardProps {
-  projectId: string;
-}
-
-const KanbanBoard: React.FC<KanbanBoardProps> = ({ projectId }) => {
+const KanbanBoard: React.FC = () => {
   const router = useRouter();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const unsubscribe = subscribeToTasks(projectId, (updatedTasks) => {
-      setTasks(updatedTasks);
-      setLoading(false);
-    });
-    return () => unsubscribe();
-  }, [projectId]);
+  const { tasks, loading, error } = useTaskStore();
 
   const getColumnTasks = (status: string): Task[] =>
     tasks.filter((task) => task.status === status);
 
-  if (loading) {
+  if (loading && tasks.length === 0) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -54,6 +41,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({ projectId }) => {
           <Text style={styles.chatButtonText}>🤖 AI Komut</Text>
         </TouchableOpacity>
       </View>
+      {error && <Text style={styles.errorText}>{error}</Text>}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -85,6 +73,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
   },
+  errorText: { color: colors.danger, fontSize: 13, padding: 12 },
   loadingText: {
     color: colors.textSecondary,
     fontSize: 14,

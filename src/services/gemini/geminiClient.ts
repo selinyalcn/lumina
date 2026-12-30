@@ -20,6 +20,14 @@ const getModel = () => {
   });
 };
  
+// ─── Şimdiki Zaman (yerel saatle, "yarın" gibi ifadeler için) ─
+const getLocalNow = (): string => {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60 * 1000);
+  const day = now.toLocaleDateString('tr-TR', { weekday: 'long' });
+  return `${local.toISOString().slice(0, 19)} (${day})`;
+};
+ 
 // ─── Kullanıcı Mesajından Görev Çıkar ────────────────────────
 export const extractTaskFromMessage = async (
   userMessage: string
@@ -30,6 +38,8 @@ export const extractTaskFromMessage = async (
     // Sistem promptu + kullanıcı mesajını birleştir
     const fullPrompt = `
       ${TASK_EXTRACTION_PROMPT}
+      
+      ŞU ANKİ TARİH VE SAAT: ${getLocalNow()}
       
       KULLANICI MESAJI:
       "${userMessage}"

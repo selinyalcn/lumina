@@ -13,10 +13,28 @@ import {
   where,
   serverTimestamp,
   Timestamp,
+  QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db } from './firebaseConfig';
 import { Task, CreateTaskInput, TaskStatus } from '../../types/Task';
 import { COLLECTIONS } from '../../constants/config';
+ 
+// ─── Firestore Timestamp → Date ──────────────────────────────
+const toDate = (value: unknown): Date =>
+  value instanceof Timestamp ? value.toDate() : new Date(value as string | number | Date);
+ 
+// ─── Firestore Dokümanı → Task ───────────────────────────────
+const docToTask = (d: QueryDocumentSnapshot): Task => {
+  // 'estimate': sunucu saati henüz gelmediyse null yerine tahmini zaman döner
+  const data = d.data({ serverTimestamps: 'estimate' });
+  return {
+    id: d.id,
+    ...data,
+    deadline: toDate(data.deadline),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt),
+  } as Task;
+};
  
 // ─── Görev Oluştur ───────────────────────────────────────────
 export const createTask = async (
@@ -90,10 +108,7 @@ export const getTasksByProject = async (projectId: string): Promise<Task[]> => {
       where('projectId', '==', projectId)
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(d => ({
-      id: d.id,
-      ...d.data(),
-    })) as Task[];
+    return snapshot.docs.map(docToTask);
   } catch (error) {
     console.error('Görevleri getirme hatası:', error);
     throw error;
@@ -103,7 +118,8 @@ export const getTasksByProject = async (projectId: string): Promise<Task[]> => {
 // ─── Gerçek Zamanlı Dinleyici (Kanban anlık güncelleme) ──────
 export const subscribeToTasks = (
   projectId: string,
-  onUpdate: (tasks: Task[]) => void
+  onUpdate: (tasks: Task[]) => void,
+  onError?: (error: Error) => void
 ) => {
   const q = query(
     collection(db, COLLECTIONS.TASKS),
@@ -112,11 +128,11 @@ export const subscribeToTasks = (
  
   // onSnapshot → Firestore'da değişiklik olunca otomatik tetiklenir
   const unsubscribe = onSnapshot(q, (snapshot) => {
-    const tasks = snapshot.docs.map(d => ({
-      id: d.id,
-      ...d.data(),
-    })) as Task[];
+    const tasks = snapshot.docs.map(docToTask);
     onUpdate(tasks);
+  }, (error) => {
+    console.error('Görev dinleme hatası:', error);
+    onError?.(error);
   });
  
   // Bileşen kapanınca dinleyiciyi durdur

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, getPriorityColor } from '@/constants/colors';
+import { KANBAN_COLUMNS } from '@/constants/config';
 import { Task } from '@/types/Task';
 import { useTaskStore } from '@/store/taskStore';
 import { updateTask } from '@/services/firebase/tasksService';
@@ -19,7 +20,7 @@ import { updateTask } from '@/services/firebase/tasksService';
 export default function TaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { tasks, removeTask } = useTaskStore();
+  const { tasks, moveTask, removeTask } = useTaskStore();
   const [task, setTask] = useState<Task | null>(null);
   const [loading, setLoading] = useState(false);
  
@@ -113,6 +114,21 @@ export default function TaskDetailScreen() {
               : task.status === 'in_progress' ? '⚡ Yapılıyor' : '✅ Bitti'}
           </Text>
         </View>
+        {/* Kanban kolonunu değiştir */}
+        <View style={styles.statusRow}>
+          {KANBAN_COLUMNS.map((col) => (
+            <TouchableOpacity
+              key={col.id}
+              style={[styles.statusBtn, task.status === col.id && styles.statusBtnActive]}
+              onPress={() => moveTask(task.id, col.id)}
+              disabled={task.status === col.id}
+            >
+              <Text style={[styles.statusBtnText, task.status === col.id && styles.statusBtnTextActive]}>
+                {col.title}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
  
       {/* ─── Alt Görevler ────────────────────────────── */}
@@ -161,6 +177,14 @@ export default function TaskDetailScreen() {
 }
  
 const styles = StyleSheet.create({
+  statusRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  statusBtn: {
+    flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center',
+    borderWidth: 1, borderColor: colors.border,
+  },
+  statusBtnActive: { borderColor: colors.primary, backgroundColor: colors.primary + '22' },
+  statusBtnText: { color: colors.textSecondary, fontSize: 12 },
+  statusBtnTextActive: { color: colors.primary, fontWeight: '700' },
   container: {
     flex: 1,
     backgroundColor: colors.background,
