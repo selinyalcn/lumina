@@ -53,6 +53,14 @@ const TaskCard: React.FC<TaskCardProps> = ({ task }) => {
           {task.title}
         </Text>
  
+        {/* Atanan kişinin yanıtı */}
+        {task.acceptance === 'pending' && (
+          <Text style={[styles.acceptance, { color: colors.warning }]}>⏳ Kabul bekleniyor</Text>
+        )}
+        {task.acceptance === 'rejected' && (
+          <Text style={[styles.acceptance, { color: colors.danger }]}>✕ Reddedildi</Text>
+        )}
+ 
         {/* İlerleme Barı */}
         {totalSubtasks > 0 && (
           <View style={styles.progressSection}>
@@ -135,6 +143,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 20,
   },
+  acceptance: { fontSize: 11, fontWeight: '700' },
   progressSection: {
     flexDirection: 'row',
     alignItems: 'center',

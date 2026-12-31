@@ -1,14 +1,6 @@
 // src/constants/config.ts
 // LUMINA — Uygulama Konfigürasyonu
  
-// ─── Gemini Pro API ──────────────────────────────────────────
-export const GEMINI_CONFIG = {
-  API_KEY: process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '',
-  MODEL: 'gemini-3.6-flash',
-  MAX_TOKENS: 4096,
-  TEMPERATURE: 0.2,  // Düşük = daha tutarlı JSON çıktısı
-};
- 
 // ─── Firebase ────────────────────────────────────────────────
 export const FIREBASE_CONFIG = {
   apiKey:            process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '',
@@ -26,8 +18,8 @@ export const COLLECTIONS = {
   PROJECTS: 'projects',
 };
  
-// ─── Aktif Proje ─────────────────────────────────────────────
-export const PROJECT_ID = 'lumina-demo-project';
+// ─── Varsayılan Proje ────────────────────────────────────────
+export const DEFAULT_PROJECT = { id: 'lumina-demo-project', name: 'Genel', createdBy: '' };
  
 // ─── Kanban Kolonları ────────────────────────────────────────
 export const KANBAN_COLUMNS = [

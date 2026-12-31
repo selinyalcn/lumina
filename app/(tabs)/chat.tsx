@@ -1,7 +1,8 @@
 // app/(tabs)/chat.tsx
 // LUMINA — AI Chat-to-Board Ekranı
  
-import React, { useState, useRef } from 'react';
+import React, { useCallback, useState, useRef } from 'react';
+import { useFocusEffect } from 'expo-router';
 import {
   View,
   Text,
@@ -14,10 +15,15 @@ import {
   Platform,
 } from 'react-native';
 import { colors } from '@/constants/colors';
-import { PROJECT_ID } from '@/constants/config';
 import { auth } from '@/services/firebase/firebaseConfig';
+import ProjectPicker from '@/components/project/ProjectPicker';
+import { useProjectStore } from '@/store/projectStore';
+import { initialAcceptance } from '@/utils/taskPermissions';
+import TaskPreviewCard from '@/components/chat/TaskPreviewCard';
+import TeamPicker from '@/components/chat/TeamPicker';
+import { getAllUsers, UserProfile } from '@/services/firebase/usersService';
 import { useGemini } from '@/hooks/useGemini';
-import { useTaskStore } from '@/store/taskStore';
+import { PendingTask, useTaskStore } from '@/store/taskStore';
  
  
 interface ChatMessage {
@@ -39,8 +45,23 @@ export default function ChatScreen() {
   ]);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
  
+  const selectedProjectId = useProjectStore((state) => state.selectedId);
   const { isLoading, error, processMessage } = useGemini();
-  const { pendingTask, conflictWarning, approvePendingTask, rejectPendingTask } = useTaskStore();
+  const { pendingTasks, approvePendingTask, rejectPendingTask, acceptSuggestion } = useTaskStore();
+ 
+  // ─── Ekip Listesi (ekran her açıldığında yenilenir) ──────
+  const [members, setMembers] = useState<UserProfile[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      getAllUsers().then((users) => setMembers(users.filter((u) => u.displayName)));
+    }, [])
+  );
+ 
+  const handleMention = (member: UserProfile) => {
+    // Boşluklar kaldırılır: "Ayşe Yılmaz" → "@AyşeYılmaz"
+    const mention = `@${member.displayName.replace(/\s/g, '')}`;
+    setMessage((prev) => (prev.trim() ? `${prev.trimEnd()} ${mention} ` : `${mention} `));
+  };
  
   // ─── Mesaj Gönder ────────────────────────────────────────
   const handleSend = async () => {
@@ -57,42 +78,48 @@ export default function ChatScreen() {
     setMessage('');
  
     // Gemini'ye gönder
-    await processMessage(message, PROJECT_ID);
+    const isReady = await processMessage(message, selectedProjectId);
+    if (!isReady) {
+      setMessage(message); // Hata aşağıda gösterilir, mesaj yeniden gönderilebilsin
+      return;
+    }
  
-    // AI cevabı ekle
-    const aiMsg: ChatMessage = {
-      id: (Date.now() + 1).toString(),
-      text: '🤖 Görevi analiz ettim! Aşağıdaki kartı incele ve onayla veya reddet.',
-      isUser: false,
-      timestamp: new Date(),
-    };
-    setChatHistory((prev) => [...prev, aiMsg]);
- 
-    scrollRef.current?.scrollToEnd({ animated: true });
+    const count = useTaskStore.getState().pendingTasks.length;
+    addAiMessage(
+      count > 1
+        ? `🤖 ${count} görev hazır. Her kart yalnızca kendi kişisine gider, incele ve gönder.`
+        : '🤖 Görevi analiz ettim! Aşağıdaki kartı incele, uygunsa gönder.'
+    );
   };
  
-  // ─── Onayla ──────────────────────────────────────────────
-  const handleApprove = async () => {
-    await approvePendingTask(auth.currentUser?.uid ?? '');
+  const addAiMessage = (text: string) => {
     const msg: ChatMessage = {
-      id: Date.now().toString(),
-      text: '✅ Görev başarıyla oluşturuldu ve Kanban Board\'a eklendi!',
+      id: `${Date.now()}_${Math.random()}`,
+      text,
       isUser: false,
       timestamp: new Date(),
     };
     setChatHistory((prev) => [...prev, msg]);
   };
  
-  // ─── Reddet ──────────────────────────────────────────────
-  const handleReject = () => {
-    rejectPendingTask();
-    const msg: ChatMessage = {
-      id: Date.now().toString(),
-      text: '❌ Görev reddedildi. Yeni bir komut yazabilirsin.',
-      isUser: false,
-      timestamp: new Date(),
-    };
-    setChatHistory((prev) => [...prev, msg]);
+  // ─── Gönder ──────────────────────────────────────────────
+  const handleApprove = async ({ key, task }: PendingTask) => {
+    const uid = auth.currentUser?.uid ?? '';
+    const isSaved = await approvePendingTask(key, uid, auth.currentUser?.displayName ?? '');
+ 
+    if (!isSaved) {
+      addAiMessage(`⚠️ "${task.title}" kaydedilemedi. Bağlantını kontrol edip tekrar gönder.`);
+    } else if (initialAcceptance(task.assigneeId, uid) === 'pending') {
+      addAiMessage(`✅ "${task.title}" gönderildi. ${task.assigneeDisplayName} kabul edince başlayacak.`);
+    } else {
+      addAiMessage(`✅ "${task.title}" oluşturuldu ve panoya eklendi!`);
+    }
+  };
+ 
+  // ─── Vazgeç ──────────────────────────────────────────────
+  const handleReject = ({ key, task }: PendingTask) => {
+    rejectPendingTask(key);
+    addAiMessage(`❌ "${task.title}" iptal edildi.`);
   };
  
   return (
@@ -101,12 +128,16 @@ export default function ChatScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={90}
     >
+      {/* Görevin ekleneceği proje */}
+      <ProjectPicker />
+ 
       {/* Chat Mesajları */}
       <ScrollView
         ref={scrollRef}
         style={styles.chatArea}
         contentContainerStyle={styles.chatContent}
         showsVerticalScrollIndicator={false}
+        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
         {chatHistory.map((msg) => (
           <View
@@ -140,70 +171,20 @@ export default function ChatScreen() {
           </View>
         )}
  
-        {/* Görev Önizleme Kartı */}
-        {pendingTask && (
-          <View style={styles.previewCard}>
-            {/* Çakışma Uyarısı */}
-            {conflictWarning?.hasConflict && (
-              <View style={styles.conflictBanner}>
-                <Text style={styles.conflictText}>{conflictWarning.message}</Text>
-              </View>
-            )}
- 
-            <Text style={styles.previewTitle}>{pendingTask.title}</Text>
-            <Text style={styles.previewDesc}>{pendingTask.description}</Text>
- 
-            <View style={styles.previewRow}>
-              <Text style={styles.previewLabel}>👤 Atanan:</Text>
-              <Text style={styles.previewValue}>{pendingTask.assigneeDisplayName}</Text>
-            </View>
- 
-            <View style={styles.previewRow}>
-              <Text style={styles.previewLabel}>📅 Deadline:</Text>
-              <Text style={styles.previewValue}>
-                {new Date(pendingTask.deadline).toLocaleDateString('tr-TR')}
-              </Text>
-            </View>
- 
-            <View style={styles.previewRow}>
-              <Text style={styles.previewLabel}>🎯 Öncelik:</Text>
-              <Text style={[
-                styles.previewValue,
-                {
-                  color: pendingTask.priority === 'high'
-                    ? colors.danger
-                    : pendingTask.priority === 'medium'
-                    ? colors.warning
-                    : colors.success
-                }
-              ]}>
-                {pendingTask.priority === 'high' ? 'Yüksek'
-                  : pendingTask.priority === 'medium' ? 'Orta' : 'Düşük'}
-              </Text>
-            </View>
- 
-            {/* Alt Görevler */}
-            {pendingTask.subtasks && pendingTask.subtasks.length > 0 && (
-              <View style={styles.subtaskSection}>
-                <Text style={styles.previewLabel}>📋 Alt Görevler:</Text>
-                {pendingTask.subtasks.map((s, i) => (
-                  <Text key={i} style={styles.subtaskItem}>• {s.title}</Text>
-                ))}
-              </View>
-            )}
- 
-            {/* Onayla / Reddet */}
-            <View style={styles.actionRow}>
-              <TouchableOpacity style={styles.rejectBtn} onPress={handleReject}>
-                <Text style={styles.rejectText}>✕ Reddet</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.approveBtn} onPress={handleApprove}>
-                <Text style={styles.approveText}>✓ Onayla</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
+        {/* Görev Önizleme Kartları */}
+        {pendingTasks.map((item) => (
+          <TaskPreviewCard
+            key={item.key}
+            item={item}
+            onApprove={() => handleApprove(item)}
+            onReject={() => handleReject(item)}
+            onAcceptSuggestion={() => acceptSuggestion(item.key)}
+          />
+        ))}
       </ScrollView>
+ 
+      {/* Ekip */}
+      <TeamPicker members={members} onSelect={handleMention} />
  
       {/* Mesaj Girişi */}
       <View style={styles.inputRow}>
@@ -268,85 +249,6 @@ const styles = StyleSheet.create({
   },
   aiText: {
     color: colors.textSecondary,
-  },
-  previewCard: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.primary + '66',
-    gap: 10,
-    marginTop: 8,
-  },
-  conflictBanner: {
-    backgroundColor: colors.warning + '33',
-    borderRadius: 8,
-    padding: 8,
-  },
-  conflictText: {
-    color: colors.warning,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  previewTitle: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  previewDesc: {
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  previewRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
-  previewLabel: {
-    color: colors.textMuted,
-    fontSize: 13,
-  },
-  previewValue: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  subtaskSection: {
-    gap: 4,
-  },
-  subtaskItem: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    marginLeft: 8,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
-  },
-  rejectBtn: {
-    flex: 1,
-    backgroundColor: colors.danger,
-    padding: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  rejectText: {
-    color: colors.textPrimary,
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  approveBtn: {
-    flex: 1,
-    backgroundColor: colors.success,
-    padding: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  approveText: {
-    color: colors.textPrimary,
-    fontWeight: '700',
-    fontSize: 14,
   },
   inputRow: {
     flexDirection: 'row',

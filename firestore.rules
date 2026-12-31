@@ -1,0 +1,126 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Ekip: herkes görür, herkes yalnızca kendi kaydını yazar
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0;
+    }
+
+    // Projeler: adını yalnızca sahibi değiştirir, yalnızca sahibi siler
+    match /projects/{projectId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidName(request.resource.data.name);
+      allow update: if isSignedIn()
+        && resource.data.createdBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && isValidName(request.resource.data.name);
+      allow delete: if isSignedIn()
+        && resource.data.createdBy == request.auth.uid;
+
+      function isValidName(name) {
+        return name is string && name.size() > 0 && name.size() <= 40;
+      }
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'todo'
+        && request.resource.data.acceptance == initialAcceptance(request.resource.data.assigneeId);
+      allow update: if isSignedIn()
+        && (isResponding() || isWorking() || isManaging());
+      allow delete: if isSignedIn()
+        && (isCreator() || isLegacy() || ownsProject());
+
+      function isCreator() {
+        return resource.data.createdBy == request.auth.uid;
+      }
+
+      // Kabul adımından önce oluşturulmuş eski görev
+      function isLegacy() {
+        return !('acceptance' in resource.data);
+      }
+
+      function ownsProject() {
+        return exists(/databases/$(database)/documents/projects/$(resource.data.projectId))
+          && get(/databases/$(database)/documents/projects/$(resource.data.projectId)).data.createdBy == request.auth.uid;
+      }
+
+      function hasNoAccount(assigneeId) {
+        return assigneeId == '' || assigneeId.matches('name:.*');
+      }
+
+      // Başkasına atanan görev, o kişi kabul edene kadar bekler
+      function initialAcceptance(assigneeId) {
+        return hasNoAccount(assigneeId) || assigneeId == request.auth.uid ? 'accepted' : 'pending';
+      }
+
+      function changedOnly(fields) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+      }
+
+      // Atanan kişi: kabul veya ret
+      function isResponding() {
+        return resource.data.assigneeId == request.auth.uid
+          && resource.data.acceptance == 'pending'
+          && request.resource.data.acceptance in ['accepted', 'rejected']
+          && changedOnly(['acceptance', 'updatedAt']);
+      }
+
+      // Görevi yürüten kişi: durum ve alt görevler
+      function isWorking() {
+        return resource.data.acceptance == 'accepted'
+          && (resource.data.assigneeId == request.auth.uid
+            || (hasNoAccount(resource.data.assigneeId) && isCreator()))
+          && changedOnly(['status', 'subtasks', 'progress', 'updatedAt']);
+      }
+
+      // Oluşturan kişi: düzenleme, yeni alt görev ve yeniden atama
+      function isManaging() {
+        return isCreator()
+          && changedOnly(['title', 'description', 'priority', 'deadline',
+            'assigneeId', 'assigneeDisplayName', 'acceptance',
+            'subtasks', 'progress', 'status', 'updatedAt'])
+          && keepsOrResetsAcceptance()
+          && onlyAddsSubtasks()
+          && keepsCompletedPlan();
+      }
+
+      // Biten görevin başlığı ve teslim zamanı değiştirilemez
+      function keepsCompletedPlan() {
+        return resource.data.status != 'done'
+          || !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['title', 'description', 'priority', 'deadline']);
+      }
+
+      // Başkasının yerine kabul edemez
+      function keepsOrResetsAcceptance() {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assigneeId', 'acceptance'])
+          || (request.resource.data.assigneeId != resource.data.assigneeId
+            && request.resource.data.acceptance == initialAcceptance(request.resource.data.assigneeId));
+      }
+
+      // Başkasının görevini tamamlayamaz
+      function onlyAddsSubtasks() {
+        return !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['subtasks', 'progress', 'status'])
+          || (request.resource.data.subtasks.size() > resource.data.subtasks.size()
+            && request.resource.data.progress <= resource.data.progress
+            && request.resource.data.status != 'done');
+      }
+    }
+  }
+}

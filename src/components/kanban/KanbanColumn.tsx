@@ -5,31 +5,44 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Task, TaskStatus } from '@/types/Task';
 import { colors, getStatusColor } from '@/constants/colors';
+import CompletedSubtaskCard from './CompletedSubtaskCard';
 import TaskCard from './TaskCard';
 
 interface KanbanColumnProps {
   title: string;
   status: TaskStatus;
   tasks: Task[];
+  completedSubtasks?: { id: string; title: string; taskId: string; taskTitle: string }[];
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = ({ title, status, tasks }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = ({ title, status, tasks, completedSubtasks = [] }) => {
+  const total = tasks.length + completedSubtasks.length;
   return (
     <View style={styles.column}>
       <View style={styles.header}>
         <View style={[styles.statusDot, { backgroundColor: getStatusColor(status) }]} />
         <Text style={styles.title}>{title}</Text>
         <View style={styles.countBadge}>
-          <Text style={styles.countText}>{tasks.length}</Text>
+          <Text style={styles.countText}>{total}</Text>
         </View>
       </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.taskList}>
-        {tasks.length === 0 ? (
+        {total === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyText}>Görev yok</Text>
           </View>
         ) : (
-          tasks.map((task) => <TaskCard key={task.id} task={task} />)
+          <>
+            {tasks.map((task) => <TaskCard key={task.id} task={task} />)}
+            {completedSubtasks.map((s) => (
+              <CompletedSubtaskCard
+                key={`${s.taskId}-${s.id}`}
+                taskId={s.taskId}
+                taskTitle={s.taskTitle}
+                title={s.title}
+              />
+            ))}
+          </>
         )}
       </ScrollView>
     </View>

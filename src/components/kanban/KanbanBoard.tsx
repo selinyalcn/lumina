@@ -11,16 +11,35 @@ import { Task } from '@/types/Task';
 import { useTaskStore } from '@/store/taskStore';
 import { colors } from '@/constants/colors';
 import { KANBAN_COLUMNS } from '@/constants/config';
+import { auth } from '@/services/firebase/firebaseConfig';
+import { useProjectStore } from '@/store/projectStore';
+import ProjectPicker from '@/components/project/ProjectPicker';
 import KanbanColumn from './KanbanColumn';
+import PendingInvites from './PendingInvites';
 
 const KanbanBoard: React.FC = () => {
   const router = useRouter();
-  const { tasks, loading, error } = useTaskStore();
+  const { tasks: allTasks, loading, error } = useTaskStore();
+  const selectedProjectId = useProjectStore((state) => state.selectedId);
+
+  const tasks = allTasks.filter((task) => task.projectId === selectedProjectId);
+  const invites = allTasks.filter(
+    (task) => task.assigneeId === auth.currentUser?.uid && task.acceptance === 'pending'
+  );
+
+  // Ana görevi süren ama kendisi biten alt görevler "Bitti" kolonunda görünür
+  const completedSubtasks = tasks
+    .filter((task) => task.status !== 'done')
+    .flatMap((task) =>
+      task.subtasks
+        .filter((s) => s.isCompleted)
+        .map((s) => ({ id: s.id, title: s.title, taskId: task.id, taskTitle: task.title }))
+    );
 
   const getColumnTasks = (status: string): Task[] =>
     tasks.filter((task) => task.status === status);
 
-  if (loading && tasks.length === 0) {
+  if (loading && allTasks.length === 0) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -41,6 +60,8 @@ const KanbanBoard: React.FC = () => {
           <Text style={styles.chatButtonText}>🤖 AI Komut</Text>
         </TouchableOpacity>
       </View>
+      <PendingInvites tasks={invites} />
+      <ProjectPicker canEdit />
       {error && <Text style={styles.errorText}>{error}</Text>}
       <ScrollView
         horizontal
@@ -53,6 +74,7 @@ const KanbanBoard: React.FC = () => {
             title={col.title}
             status={col.id}
             tasks={getColumnTasks(col.id)}
+            completedSubtasks={col.id === 'done' ? completedSubtasks : undefined}
           />
         ))}
       </ScrollView>
@@ -82,7 +104,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    marginBottom: 16,
+    marginBottom: 8,
     gap: 12,
   },
   boardTitle: {

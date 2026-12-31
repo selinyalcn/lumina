@@ -39,3 +39,15 @@ export const deadlineLabel = (date: Date | string): string => {
   if (days === 1) return 'Yarın';
   return `${days} gün kaldı`;
 };
+ 
+// ─── Teslim Tarihini Kaydır ──────────────────────────────────
+export type DeadlineStep = 'week' | 'day' | 'hour' | 'quarter';
+ 
+export const shiftDeadline = (date: Date, step: DeadlineStep, direction: 1 | -1): Date => {
+  const next = new Date(date);
+  if (step === 'week') next.setDate(next.getDate() + 7 * direction);
+  if (step === 'day') next.setDate(next.getDate() + direction);
+  if (step === 'hour') next.setHours(next.getHours() + direction);
+  if (step === 'quarter') next.setMinutes(next.getMinutes() + 15 * direction);
+  return next;
+};

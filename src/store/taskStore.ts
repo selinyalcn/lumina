@@ -2,22 +2,33 @@
 // LUMINA — Global Task State (Zustand)
  
 import { create } from 'zustand';
-import { Task, CreateTaskInput, TaskStatus, ConflictWarning } from '@/types/Task';
+import { Task, CreateTaskInput, TaskStatus } from '@/types/Task';
 import {
   createTask,
   updateTaskStatus,
   deleteTask,
   subscribeToTasks,
 } from '@/services/firebase/tasksService';
-import { detectConflict, checkWorkloadLimit } from '@/algorithms/conflictDetector';
+ 
+// Kişi belirtilmemiş görev için önerilen ekip üyesi
+export interface AssigneeSuggestion {
+  uid: string;
+  displayName: string;
+}
+ 
+// AI'dan gelen, gönderilmeyi bekleyen görev
+export interface PendingTask {
+  key: string;
+  task: CreateTaskInput;
+  suggestion: AssigneeSuggestion | null;
+}
  
 interface TaskStore {
   // ─── State ───────────────────────────────────────────────
   tasks: Task[];
   loading: boolean;
   error: string | null;
-  pendingTask: CreateTaskInput | null;      // AI'dan gelen, onay bekleyen görev
-  conflictWarning: ConflictWarning | null;  // Çakışma uyarısı
+  pendingTasks: PendingTask[];  // Bir mesajdan kişi başına bir görev çıkabilir
  
   // ─── Actions ─────────────────────────────────────────────
   setTasks: (tasks: Task[]) => void;
@@ -25,18 +36,21 @@ interface TaskStore {
   setError: (error: string | null) => void;
  
   // Gerçek zamanlı dinleyici başlat
-  subscribeToProject: (projectId: string) => () => void;
+  subscribe: () => () => void;
  
-  // AI'dan gelen görevi onayla
-  approvePendingTask: (createdBy: string) => Promise<void>;
+  // AI'dan gelen görevleri gönderilmeyi bekleyenlere ekle
+  addPendingTasks: (items: Omit<PendingTask, 'key'>[]) => void;
  
-  // AI'dan gelen görevi reddet
-  rejectPendingTask: () => void;
+  // Bekleyen görevi kaydet (kaydedildiyse true döner)
+  approvePendingTask: (key: string, createdBy: string, createdByName: string) => Promise<boolean>;
  
-  // AI çıktısından görev oluştur (çakışma kontrolü dahil)
-  setPendingTask: (task: CreateTaskInput) => void;
+  // Bekleyen görevden vazgeç
+  rejectPendingTask: (key: string) => void;
  
-  // Görev durumunu güncelle (Kanban drag & drop)
+  // Önerilen kişiyi bekleyen göreve ata
+  acceptSuggestion: (key: string) => void;
+ 
+  // Görev durumunu güncelle (Kanban kolonu)
   moveTask: (taskId: string, newStatus: TaskStatus) => Promise<void>;
  
   // Görev sil
@@ -51,8 +65,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
   tasks: [],
   loading: false,
   error: null,
-  pendingTask: null,
-  conflictWarning: null,
+  pendingTasks: [],
  
   // ─── Setters ─────────────────────────────────────────────
   setTasks: (tasks) => set({ tasks }),
@@ -60,9 +73,9 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
   setError: (error) => set({ error }),
  
   // ─── Firebase Gerçek Zamanlı Dinleyici ───────────────────
-  subscribeToProject: (projectId) => {
+  subscribe: () => {
     set({ loading: true, error: null });
-    const unsubscribe = subscribeToTasks(projectId, (tasks) => {
+    const unsubscribe = subscribeToTasks((tasks) => {
       set({ tasks, loading: false });
     }, () => {
       set({ loading: false, error: 'Görevler yüklenemedi. Firestore kurallarını kontrol et.' });
@@ -70,59 +83,52 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     return unsubscribe;
   },
  
-  // ─── AI Görev Onay Akışı ─────────────────────────────────
-  setPendingTask: (task) => {
-    const { tasks } = get();
-    const { assigneeId } = task;
- 
-    // Kimseye atanmamış görevde çakışma aranmaz
-    if (!assigneeId) {
-      set({ pendingTask: task, conflictWarning: null });
-      return;
-    }
- 
-    // Çakışma kontrolü
-    const conflict = detectConflict(task.deadline, assigneeId, tasks);
- 
-    // İş yükü kontrolü
-    const isOverloaded = checkWorkloadLimit(task.deadline, assigneeId, tasks);
- 
-    if (isOverloaded && !conflict.hasConflict) {
-      set({
-        pendingTask: task,
-        conflictWarning: {
-          hasConflict: true,
-          message: '⚠️ Bu kişinin o gün zaten 3 görevi var!',
-        },
-      });
-    } else {
-      set({
-        pendingTask: task,
-        conflictWarning: conflict.hasConflict ? conflict : null,
-      });
-    }
+  // ─── AI Görev Gönderme Akışı ─────────────────────────────
+  addPendingTasks: (items) => {
+    const stamp = Date.now();
+    const added = items.map((item, i) => ({ ...item, key: `${stamp}_${i}` }));
+    set({ pendingTasks: [...get().pendingTasks, ...added] });
   },
  
-  // ─── Onayla ──────────────────────────────────────────────
-  approvePendingTask: async (createdBy) => {
-    const { pendingTask } = get();
-    if (!pendingTask) return;
+  acceptSuggestion: (key) => {
+    set({
+      pendingTasks: get().pendingTasks.map((item) =>
+        item.key === key && item.suggestion
+          ? {
+              ...item,
+              suggestion: null,
+              task: {
+                ...item.task,
+                assigneeId: item.suggestion.uid,
+                assigneeDisplayName: `@${item.suggestion.displayName}`,
+              },
+            }
+          : item
+      ),
+    });
+  },
  
+  approvePendingTask: async (key, createdBy, createdByName) => {
+    const item = get().pendingTasks.find((p) => p.key === key);
+    if (!item) return false;
+ 
+    // Kartı hemen kapat: butona iki kez basılırsa görev iki kez oluşmasın
+    get().rejectPendingTask(key);
     try {
-      set({ loading: true });
-      await createTask(pendingTask, createdBy);
-      set({ pendingTask: null, conflictWarning: null, loading: false });
+      await createTask(item.task, createdBy, createdByName);
+      return true;
     } catch (error) {
-      set({ error: 'Görev oluşturulamadı.', loading: false });
+      // Kaydedilemedi, kullanıcı tekrar deneyebilsin diye kartı geri getir
+      set({ pendingTasks: [...get().pendingTasks, item] });
+      return false;
     }
   },
  
-  // ─── Reddet ──────────────────────────────────────────────
-  rejectPendingTask: () => {
-    set({ pendingTask: null, conflictWarning: null });
+  rejectPendingTask: (key) => {
+    set({ pendingTasks: get().pendingTasks.filter((p) => p.key !== key) });
   },
  
-  // ─── Kanban Sürükle & Bırak ──────────────────────────────
+  // ─── Kanban Kolonunu Değiştir ──────────────────────────────
   moveTask: async (taskId, newStatus) => {
     try {
       await updateTaskStatus(taskId, newStatus);

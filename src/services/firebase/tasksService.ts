@@ -7,10 +7,7 @@ import {
   updateDoc,
   deleteDoc,
   doc,
-  getDocs,
   onSnapshot,
-  query,
-  where,
   serverTimestamp,
   Timestamp,
   QueryDocumentSnapshot,
@@ -18,6 +15,7 @@ import {
 import { db } from './firebaseConfig';
 import { Task, CreateTaskInput, TaskStatus } from '../../types/Task';
 import { COLLECTIONS } from '../../constants/config';
+import { initialAcceptance } from '../../utils/taskPermissions';
  
 // ─── Firestore Timestamp → Date ──────────────────────────────
 const toDate = (value: unknown): Date =>
@@ -39,7 +37,8 @@ const docToTask = (d: QueryDocumentSnapshot): Task => {
 // ─── Görev Oluştur ───────────────────────────────────────────
 export const createTask = async (
   input: CreateTaskInput,
-  createdBy: string
+  createdBy: string,
+  createdByName: string
 ): Promise<string> => {
   try {
     const docRef = await addDoc(collection(db, COLLECTIONS.TASKS), {
@@ -55,6 +54,8 @@ export const createTask = async (
       })) ?? [],
       isAiGenerated: true,
       createdBy,
+      createdByName,
+      acceptance: initialAcceptance(input.assigneeId, createdBy),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -82,7 +83,7 @@ export const updateTask = async (
   }
 };
  
-// ─── Görev Durumunu Güncelle (Kanban sürükle-bırak) ─────────
+// ─── Görev Durumunu Güncelle (Kanban kolonu) ────────────────
 export const updateTaskStatus = async (
   taskId: string,
   newStatus: TaskStatus
@@ -100,34 +101,14 @@ export const deleteTask = async (taskId: string): Promise<void> => {
   }
 };
  
-// ─── Projeye Ait Görevleri Getir (Tek Seferlik) ─────────────
-export const getTasksByProject = async (projectId: string): Promise<Task[]> => {
-  try {
-    const q = query(
-      collection(db, COLLECTIONS.TASKS),
-      where('projectId', '==', projectId)
-    );
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(docToTask);
-  } catch (error) {
-    console.error('Görevleri getirme hatası:', error);
-    throw error;
-  }
-};
- 
 // ─── Gerçek Zamanlı Dinleyici (Kanban anlık güncelleme) ──────
+// Tüm projeler dinlenir: çakışma ve verimlilik kişinin bütün görevlerine bakar
 export const subscribeToTasks = (
-  projectId: string,
   onUpdate: (tasks: Task[]) => void,
   onError?: (error: Error) => void
 ) => {
-  const q = query(
-    collection(db, COLLECTIONS.TASKS),
-    where('projectId', '==', projectId)
-  );
- 
   // onSnapshot → Firestore'da değişiklik olunca otomatik tetiklenir
-  const unsubscribe = onSnapshot(q, (snapshot) => {
+  const unsubscribe = onSnapshot(collection(db, COLLECTIONS.TASKS), (snapshot) => {
     const tasks = snapshot.docs.map(docToTask);
     onUpdate(tasks);
   }, (error) => {

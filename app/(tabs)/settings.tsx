@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/services/firebase/firebaseConfig';
 import { getUserProfile } from '@/services/firebase/usersService';
+import { useSettingsStore } from '@/store/settingsStore';
 import { colors } from '@/constants/colors';
 import { APP_CONFIG } from '@/constants/config';
 import { getInitials } from '@/utils/formatters';
@@ -23,9 +24,9 @@ const ROLE_LABELS: Record<string, string> = {
  
 export default function SettingsScreen() {
   const router = useRouter();
-  const [conflictCheck, setConflictCheck] = useState(APP_CONFIG.CONFLICT_CHECK);
-  const [autoDelegate, setAutoDelegate] = useState(APP_CONFIG.AI_AUTO_DELEGATE);
-  const [notifications, setNotifications] = useState(true);
+  const {
+    conflictCheck, autoDelegate, setConflictCheck, setAutoDelegate,
+  } = useSettingsStore();
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
  
@@ -83,7 +84,7 @@ export default function SettingsScreen() {
         <View style={styles.settingRow}>
           <View style={styles.settingInfo}>
             <Text style={styles.settingLabel}>Çakışma Kontrolü</Text>
-            <Text style={styles.settingDesc}>Deadline çakışmalarını otomatik tespit et</Text>
+            <Text style={styles.settingDesc}>Çakışan teslim ve günlük limit için uyar</Text>
           </View>
           <Switch
             value={conflictCheck}
@@ -96,28 +97,11 @@ export default function SettingsScreen() {
         <View style={styles.settingRow}>
           <View style={styles.settingInfo}>
             <Text style={styles.settingLabel}>Otomatik Delegasyon</Text>
-            <Text style={styles.settingDesc}>AI mesajdan kişiyi otomatik ata</Text>
+            <Text style={styles.settingDesc}>Kişi yazılmamışsa uygun ekip üyesini öner</Text>
           </View>
           <Switch
             value={autoDelegate}
             onValueChange={setAutoDelegate}
-            trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor={colors.textPrimary}
-          />
-        </View>
-      </View>
- 
-      {/* ─── Bildirimler ─────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>🔔 Bildirimler</Text>
-        <View style={styles.settingRow}>
-          <View style={styles.settingInfo}>
-            <Text style={styles.settingLabel}>Push Bildirimleri</Text>
-            <Text style={styles.settingDesc}>Deadline uyarıları ve görev güncellemeleri</Text>
-          </View>
-          <Switch
-            value={notifications}
-            onValueChange={setNotifications}
             trackColor={{ false: colors.border, true: colors.primary }}
             thumbColor={colors.textPrimary}
           />

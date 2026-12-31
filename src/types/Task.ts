@@ -35,6 +35,9 @@ export type TaskPriority = 'low' | 'medium' | 'high'; //görev önceliği seviye
 // ─── Ekip Rolü ───────────────────────────────────────────────
 export type TeamRole = 'manager' | 'dev' | 'design' | 'qa'; //Proje yöneticisi,geliştirici,Tasarımcı,test uzmanı
  
+// ─── Atanan Kişinin Yanıtı ───────────────────────────────────
+export type TaskAcceptance = 'pending' | 'accepted' | 'rejected';
+ 
 // ─── Ana Görev Modeli ────────────────────────────────────────
 export interface Task {
   id: string;
@@ -47,6 +50,7 @@ export interface Task {
   assigneeId: string;
   assigneeDisplayName: string;
   assigneeRole: TeamRole;
+  acceptance?: TaskAcceptance; // Eski görevlerde yoktur
  
   // Tarihler
   deadline: Date;
@@ -60,6 +64,7 @@ export interface Task {
   // İlişkiler
   projectId: string;
   createdBy: string;
+  createdByName?: string;
  
   // Ek Veriler
   files: FileRef[];

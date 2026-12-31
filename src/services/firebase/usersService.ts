@@ -13,6 +13,7 @@ import {
 import { db } from './firebaseConfig';
 import { COLLECTIONS } from '@/constants/config';
 import { TeamRole } from '@/types/Task';
+import { normalizeName } from '@/utils/nameUtils';
  
 export interface UserProfile {
   uid: string;
@@ -71,6 +72,14 @@ export const updateEfficiencyScore = async (
   } catch (error) {
     console.error('Skor güncelleme hatası:', error);
   }
+};
+ 
+// ─── Bu İsimle Kayıtlı Biri Var mı? ──────────────────────────
+// Görevler isimle atandığı için her isim bir kez kullanılabilir
+export const isDisplayNameTaken = async (displayName: string): Promise<boolean> => {
+  const name = normalizeName(displayName);
+  const snapshot = await getDocs(collection(db, COLLECTIONS.USERS));
+  return snapshot.docs.some((d) => normalizeName(d.data().displayName ?? '') === name);
 };
  
 // ─── Tüm Ekip Üyelerini Getir ────────────────────────────────

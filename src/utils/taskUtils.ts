@@ -1,7 +1,7 @@
 // src/utils/taskUtils.ts
 // LUMINA — Görev Yardımcı Fonksiyonları
  
-import { Task, TaskStatus, TaskPriority } from '@/types/Task';
+import { SubTask, Task, TaskStatus, TaskPriority } from '@/types/Task';
  
 // ─── İlerlemeyi Hesapla ───────────────────────────────────────
 export const calculateProgress = (task: Task): number => {
@@ -9,6 +9,26 @@ export const calculateProgress = (task: Task): number => {
   const completed = task.subtasks.filter((s) => s.isCompleted).length;
   return Math.round((completed / task.subtasks.length) * 100);
 };
+ 
+// ─── Alt Görev Değişince İlerleme ve Kolon ───────────────────
+// Görev ancak bütün alt görevler bitince "Bitti" olur, biri bitince "Yapılıyor"a geçer
+export const applySubtasks = (
+  task: Pick<Task, 'status'>,
+  subtasks: SubTask[]
+): Pick<Task, 'subtasks' | 'progress' | 'status'> => {
+  const completed = subtasks.filter((s) => s.isCompleted).length;
+  const progress = subtasks.length > 0 ? Math.round((completed / subtasks.length) * 100) : 0;
+ 
+  let status: TaskStatus = task.status;
+  if (subtasks.length > 0 && completed === subtasks.length) status = 'done';
+  else if (completed > 0 || task.status === 'done') status = 'in_progress';
+ 
+  return { subtasks, progress, status };
+};
+ 
+// Açık alt görevi olan görev "Bitti"ye taşınamaz
+export const hasOpenSubtasks = (task: Task): boolean =>
+  task.subtasks.some((s) => !s.isCompleted);
  
 // ─── Durum Türkçe Etiketi ────────────────────────────────────
 export const statusLabel = (status: TaskStatus): string => {

@@ -6,6 +6,7 @@ import { EFFICIENCY_WEIGHTS } from '@/constants/config';
  
 export interface DailyWorkload {
   day: string;
+  todo: number;
   completed: number;
   inProgress: number;
   overdue: number;
@@ -28,8 +29,47 @@ const getLabel = (score: number): string => {
   return 'Geliştirilmeli 💪';
 };
  
-export const calculateEfficiency = (tasks: Task[]): EfficiencyResult => {
-  const now = new Date();
+const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+ 
+// ─── İçinde Bulunulan Haftanın Pazartesisi (00:00) ───────────
+const getWeekStart = (now: Date): Date => {
+  const daysSinceMonday = (now.getDay() + 6) % 7;
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysSinceMonday);
+};
+ 
+// ─── Bu Haftanın Günlük İş Yükü (deadline'a göre) ────────────
+// Her görev tek bir gruba girer: tamamlanan, geciken, devam eden veya bekleyen
+export const calculateWeeklyWorkload = (
+  tasks: Task[],
+  now: Date = new Date()
+): DailyWorkload[] => {
+  const monday = getWeekStart(now);
+ 
+  return DAYS.map((day, index) => {
+    const start = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index);
+    const end = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index + 1);
+ 
+    const dayTasks = tasks.filter((t) => {
+      const deadline = new Date(t.deadline);
+      return deadline >= start && deadline < end;
+    });
+    const open = dayTasks.filter((t) => t.status !== 'done');
+    const onTrack = open.filter((t) => new Date(t.deadline) >= now);
+ 
+    return {
+      day,
+      todo: onTrack.filter((t) => t.status === 'todo').length,
+      completed: dayTasks.length - open.length,
+      inProgress: onTrack.filter((t) => t.status === 'in_progress').length,
+      overdue: open.length - onTrack.length,
+    };
+  });
+};
+ 
+export const calculateEfficiency = (
+  tasks: Task[],
+  now: Date = new Date()
+): EfficiencyResult => {
  
   // Görev yoksa sıfır döndür
   if (tasks.length === 0) {
@@ -39,9 +79,7 @@ export const calculateEfficiency = (tasks: Task[]): EfficiencyResult => {
       completed: 0,
       inProgress: 0,
       overdue: 0,
-      weeklyData: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((day) => ({
-        day, completed: 0, inProgress: 0, overdue: 0,
-      })),
+      weeklyData: calculateWeeklyWorkload([], now),
     };
   }
  
@@ -68,22 +106,7 @@ export const calculateEfficiency = (tasks: Task[]): EfficiencyResult => {
  
   const score = Math.min(100, Math.round(completionRate + onTimeRate + workloadScore));
  
-  const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-  const weeklyData: DailyWorkload[] = days.map((day, index) => {
-    const dayTasks = tasks.filter((t) => {
-      const taskDay = new Date(t.deadline).getDay();
-      const adjustedDay = taskDay === 0 ? 6 : taskDay - 1;
-      return adjustedDay === index;
-    });
-    return {
-      day,
-      completed: dayTasks.filter((t) => t.status === 'done').length,
-      inProgress: dayTasks.filter((t) => t.status === 'in_progress').length,
-      overdue: dayTasks.filter(
-        (t) => t.status !== 'done' && new Date(t.deadline) < now
-      ).length,
-    };
-  });
+  const weeklyData = calculateWeeklyWorkload(tasks, now);
  
   return { score, label: getLabel(score), completed, inProgress, overdue, weeklyData };
 };

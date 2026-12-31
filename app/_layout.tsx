@@ -7,7 +7,9 @@ import { StatusBar } from 'expo-status-bar';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '@/services/firebase/firebaseConfig';
 import { colors } from '@/constants/colors';
-import { PROJECT_ID } from '@/constants/config';
+import { useProjectStore } from '@/store/projectStore';
+import { useRegistrationStore } from '@/store/registrationStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useTaskStore } from '@/store/taskStore';
  
 export default function RootLayout() {
@@ -15,6 +17,13 @@ export default function RootLayout() {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   const segments = useSegments();
+  const isRegistering = useRegistrationStore((state) => state.isRegistering);
+ 
+  // Kayıtlı ayarları telefondan oku
+  useEffect(() => {
+    useSettingsStore.getState().loadSettings();
+    useProjectStore.getState().loadSelected();
+  }, []);
  
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -25,7 +34,7 @@ export default function RootLayout() {
   }, []);
  
   useEffect(() => {
-    if (loading) return;
+    if (loading || isRegistering) return;
  
     const inAuthGroup = segments[0] === '(auth)';
  
@@ -36,13 +45,18 @@ export default function RootLayout() {
       // Giriş yapılmış → Ana sayfaya yönlendir
       router.replace('/(tabs)');
     }
-  }, [user, loading, segments]);
+  }, [user, loading, segments, isRegistering]);
  
   // Görevleri tek yerden dinle: pano, detay ve çakışma kontrolü aynı veriyi kullanır
   const uid = user?.uid;
   useEffect(() => {
     if (!uid) return;
-    return useTaskStore.getState().subscribeToProject(PROJECT_ID);
+    const stopTasks = useTaskStore.getState().subscribe();
+    const stopProjects = useProjectStore.getState().subscribe();
+    return () => {
+      stopTasks();
+      stopProjects();
+    };
   }, [uid]);
  
   return (

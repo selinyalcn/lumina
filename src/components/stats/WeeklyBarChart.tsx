@@ -12,7 +12,7 @@ interface WeeklyBarChartProps {
  
 const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({ data }) => {
   const maxValue = Math.max(
-    ...data.map((d) => d.completed + d.inProgress + d.overdue),
+    ...data.map((d) => d.todo + d.completed + d.inProgress + d.overdue),
     1
   );
  
@@ -21,25 +21,30 @@ const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({ data }) => {
       <Text style={styles.title}>📊 Haftalık Rapor</Text>
       <View style={styles.chart}>
         {data.map((day, index) => {
-          const total = day.completed + day.inProgress + day.overdue;
-          const barHeight = (total / maxValue) * 120;
-          const barColor =
-            day.overdue > 0 ? colors.danger
-            : day.completed > 0 ? colors.success
-            : colors.primary;
+          const total = day.todo + day.completed + day.inProgress + day.overdue;
+          const segments = [
+            { key: 'overdue', value: day.overdue, color: colors.danger },
+            { key: 'todo', value: day.todo, color: colors.textMuted },
+            { key: 'inProgress', value: day.inProgress, color: colors.primary },
+            { key: 'completed', value: day.completed, color: colors.success },
+          ].filter((segment) => segment.value > 0);
  
           return (
             <View key={index} style={styles.barColumn}>
               <View style={styles.barWrapper}>
-                <View
-                  style={[
-                    styles.bar,
-                    { height: barHeight || 4, backgroundColor: barColor },
-                  ]}
-                />
+                {total === 0 && <View style={styles.emptyBar} />}
+                {segments.map((segment) => (
+                  <View
+                    key={segment.key}
+                    style={{
+                      height: (segment.value / maxValue) * 120,
+                      backgroundColor: segment.color,
+                    }}
+                  />
+                ))}
               </View>
               <Text style={styles.dayLabel}>{day.day}</Text>
-              {total > 0 && <Text style={styles.count}>{total}</Text>}
+              <Text style={styles.count}>{total > 0 ? total : ' '}</Text>
             </View>
           );
         })}
@@ -54,6 +59,10 @@ const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({ data }) => {
         <View style={styles.legendItem}>
           <View style={[styles.dot, { backgroundColor: colors.primary }]} />
           <Text style={styles.legendText}>Devam Eden</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.dot, { backgroundColor: colors.textMuted }]} />
+          <Text style={styles.legendText}>Bekleyen</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.dot, { backgroundColor: colors.danger }]} />
@@ -82,7 +91,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    height: 140,
+    height: 156,
   },
   barColumn: {
     flex: 1,
@@ -93,11 +102,13 @@ const styles = StyleSheet.create({
     height: 120,
     justifyContent: 'flex-end',
     width: '70%',
-  },
-  bar: {
-    width: '100%',
     borderRadius: 4,
-    minHeight: 4,
+    overflow: 'hidden',
+  },
+  emptyBar: {
+    height: 4,
+    borderRadius: 4,
+    backgroundColor: colors.border,
   },
   dayLabel: {
     color: colors.textSecondary,
@@ -110,7 +121,8 @@ const styles = StyleSheet.create({
   legend: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 16,
+    flexWrap: 'wrap',
+    gap: 12,
   },
   legendItem: {
     flexDirection: 'row',

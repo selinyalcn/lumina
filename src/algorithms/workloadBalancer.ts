@@ -20,7 +20,7 @@ export const getWorkloadSummary = (
 ): WorkloadSummary[] => {
   return users.map((user) => {
     const userTasks = tasks.filter(
-      (t) => t.assigneeId === user.uid && t.status !== 'done'
+      (t) => t.assigneeId === user.uid && t.acceptance !== 'rejected' && t.status !== 'done'
     );
     const overdueCount = userTasks.filter(
       (t) => new Date(t.deadline) < new Date()

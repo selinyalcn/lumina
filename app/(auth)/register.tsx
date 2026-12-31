@@ -8,11 +8,13 @@ import {
   Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { createUserWithEmailAndPassword, updateProfile, signOut } from 'firebase/auth';
+import { createUserWithEmailAndPassword, deleteUser, signOut, updateProfile, User } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { auth, db } from '@/services/firebase/firebaseConfig';
 import { colors } from '@/constants/colors';
 import { COLLECTIONS } from '@/constants/config';
+import { isDisplayNameTaken } from '@/services/firebase/usersService';
+import { useRegistrationStore } from '@/store/registrationStore';
 import { TeamRole } from '@/types/Task';
  
 const ROLES: { label: string; value: TeamRole }[] = [
@@ -32,7 +34,8 @@ export default function RegisterScreen() {
   const [error, setError] = useState<string | null>(null);
  
   const handleRegister = async () => {
-    if (!displayName || !email || !password) {
+    const name = displayName.trim();
+    if (!name || !email || !password) {
       setError('Tüm alanları doldurun!');
       return;
     }
@@ -41,20 +44,25 @@ export default function RegisterScreen() {
       return;
     }
  
+    let createdUser: User | null = null;
     try {
       setLoading(true);
       setError(null);
+      useRegistrationStore.setState({ isRegistering: true });
  
       // Firebase Auth ile kayıt
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      createdUser = (await createUserWithEmailAndPassword(auth, email.trim(), password)).user;
+ 
+      // Ekip listesi yalnızca oturum açıkken okunabildiği için isim burada kontrol edilir
+      if (await isDisplayNameTaken(name)) throw new Error('name-taken');
  
       // Profil güncelle
-      await updateProfile(userCredential.user, { displayName });
+      await updateProfile(createdUser, { displayName: name });
  
       // Firestore'a kullanıcı kaydı
-      await setDoc(doc(db, COLLECTIONS.USERS, userCredential.user.uid), {
-        displayName,
-        email,
+      await setDoc(doc(db, COLLECTIONS.USERS, createdUser.uid), {
+        displayName: name,
+        email: email.trim(),
         role: selectedRole,
         efficiencyScore: 0,
         createdAt: new Date(),
@@ -67,8 +75,18 @@ export default function RegisterScreen() {
       router.replace('/(auth)/login');
  
     } catch (err: any) {
-      setError('Kayıt başarısız. Bu email zaten kullanımda olabilir.');
+      // Yarım kalan hesabı sil, aynı email ile yeniden denenebilsin
+      if (createdUser) await deleteUser(createdUser).catch(() => signOut(auth));
+ 
+      if (err.message === 'name-taken') {
+        setError(`"${name}" adıyla kayıtlı biri var. Soyadını ekle ya da farklı bir ad yaz.`);
+      } else if (err.code === 'auth/email-already-in-use') {
+        setError('Bu email zaten kullanımda.');
+      } else {
+        setError('Kayıt başarısız. Email adresini ve bağlantını kontrol et.');
+      }
     } finally {
+      useRegistrationStore.setState({ isRegistering: false });
       setLoading(false);
     }
   };

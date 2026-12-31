@@ -7,7 +7,7 @@ import { GeminiTaskOutput, CreateTaskInput } from '../../types/Task';
 export const parseGeminiOutput = (
   output: GeminiTaskOutput,
   projectId: string,
-  assigneeId: string
+  assignee: { id: string; displayName: string }
 ): CreateTaskInput => {
  
   // Tarih string'ini Date objesine çevir
@@ -19,7 +19,7 @@ export const parseGeminiOutput = (
     : deadline;
  
   // Alt görev string'lerini SubTask formatına çevir
-  const subtasks = output.subtasks.map((title, index) => ({
+  const subtasks = (output.subtasks ?? []).map((title, index) => ({
     id: `subtask_${Date.now()}_${index}`,
     title,
     isCompleted: false,
@@ -28,8 +28,8 @@ export const parseGeminiOutput = (
   return {
     title: output.title,
     description: output.description,
-    assigneeId,
-    assigneeDisplayName: output.assignee,
+    assigneeId: assignee.id,
+    assigneeDisplayName: assignee.displayName,
     deadline: finalDeadline,
     priority: output.priority,
     projectId,

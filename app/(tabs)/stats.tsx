@@ -10,22 +10,26 @@ import {
 } from 'react-native';
 import { colors } from '@/constants/colors';
 import { useTaskStore } from '@/store/taskStore';
+import WeeklyBarChart from '@/components/stats/WeeklyBarChart';
+import { auth } from '@/services/firebase/firebaseConfig';
+import { getMyTasks } from '@/utils/taskPermissions';
 import { calculateEfficiency } from '@/algorithms/efficiencyCalculator';
  
 export default function StatsScreen() {
-  const { tasks } = useTaskStore();
+  const allTasks = useTaskStore((state) => state.tasks);
+  const tasks = getMyTasks(allTasks, auth.currentUser?.uid ?? '');
  
   const efficiency = calculateEfficiency(tasks);
-  const maxBar = Math.max(...efficiency.weeklyData.map((d) => d.completed + d.inProgress + d.overdue), 1);
  
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
  
       {/* ─── Verimlilik Skoru ─────────────────────────── */}
       <View style={styles.scoreCard}>
-        <Text style={styles.scoreLabel}>Verimlilik Skoru</Text>
+        <Text style={styles.scoreLabel}>Verimlilik Skorum</Text>
         <Text style={styles.scoreValue}>{efficiency.score}%</Text>
         <Text style={styles.scoreSubLabel}>{efficiency.label}</Text>
+        <Text style={styles.scoreLabel}>Yalnızca sana atanan ve kabul ettiğin görevler</Text>
  
         {/* Skor Barı */}
         <View style={styles.scoreBg}>
@@ -71,67 +75,14 @@ export default function StatsScreen() {
       </View>
  
       {/* ─── Haftalık Rapor ───────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>📊 Haftalık Rapor</Text>
- 
-        <View style={styles.chart}>
-          {efficiency.weeklyData.map((day, index) => {
-            const total = day.completed + day.inProgress + day.overdue;
-            const barHeight = maxBar > 0 ? (total / maxBar) * 120 : 0;
- 
-            return (
-              <View key={index} style={styles.barColumn}>
-                {/* Bar */}
-                <View style={styles.barWrapper}>
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: barHeight,
-                        backgroundColor:
-                          day.overdue > 0
-                            ? colors.danger
-                            : day.completed > 0
-                            ? colors.success
-                            : colors.primary,
-                      },
-                    ]}
-                  />
-                </View>
-                {/* Gün etiketi */}
-                <Text style={styles.dayLabel}>{day.day}</Text>
-                {/* Sayı */}
-                {total > 0 && (
-                  <Text style={styles.dayCount}>{total}</Text>
-                )}
-              </View>
-            );
-          })}
-        </View>
- 
-        {/* Açıklama */}
-        <View style={styles.legend}>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: colors.success }]} />
-            <Text style={styles.legendText}>Tamamlanan</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
-            <Text style={styles.legendText}>Devam Eden</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: colors.danger }]} />
-            <Text style={styles.legendText}>Geciken</Text>
-          </View>
-        </View>
-      </View>
+      <WeeklyBarChart data={efficiency.weeklyData} />
  
       {/* ─── Toplam Görev ─────────────────────────────── */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>📋 Genel Bakış</Text>
         <View style={styles.overviewCard}>
           <View style={styles.overviewRow}>
-            <Text style={styles.overviewLabel}>Toplam Görev</Text>
+            <Text style={styles.overviewLabel}>Toplam Görevim</Text>
             <Text style={styles.overviewValue}>{tasks.length}</Text>
           </View>
           <View style={styles.overviewRow}>
@@ -241,56 +192,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   // ─── Grafik ──────────────────────────────────────────────
-  chart: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    height: 150,
-    paddingTop: 16,
-  },
-  barColumn: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-  },
-  barWrapper: {
-    height: 120,
-    justifyContent: 'flex-end',
-    width: '70%',
-  },
-  bar: {
-    width: '100%',
-    borderRadius: 4,
-    minHeight: 4,
-  },
-  dayLabel: {
-    color: colors.textSecondary,
-    fontSize: 10,
-  },
-  dayCount: {
-    color: colors.textMuted,
-    fontSize: 10,
-  },
   // ─── Açıklama ────────────────────────────────────────────
-  legend: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 16,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendText: {
-    color: colors.textSecondary,
-    fontSize: 11,
-  },
   // ─── Genel Bakış ─────────────────────────────────────────
   overviewCard: {
     gap: 12,

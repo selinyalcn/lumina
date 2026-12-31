@@ -13,7 +13,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '@/services/firebase/firebaseConfig';
 import { colors } from '@/constants/colors';
  
@@ -23,6 +23,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
  
   const handleLogin = async () => {
     if (!email || !password) {
@@ -33,10 +34,31 @@ export default function LoginScreen() {
     try {
       setLoading(true);
       setError(null);
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
       router.replace('/(tabs)');
     } catch (err: any) {
       setError('Giriş başarısız. Email veya şifre hatalı.');
+    } finally {
+      setLoading(false);
+    }
+  };
+ 
+  // ─── Şifremi Unuttum ─────────────────────────────────────
+  const handleResetPassword = async () => {
+    setInfo(null);
+    if (!email.trim()) {
+      setError('Önce email adresini yaz, sonra "Şifremi unuttum"a dokun.');
+      return;
+    }
+ 
+    try {
+      setLoading(true);
+      setError(null);
+      await sendPasswordResetEmail(auth, email.trim());
+      // Adresin kayıtlı olup olmadığı bilerek söylenmez
+      setInfo('Bu adres kayıtlıysa sıfırlama bağlantısı gönderildi. Spam klasörüne de bak.');
+    } catch (err: any) {
+      setError('Bağlantı gönderilemedi. Email adresini kontrol et.');
     } finally {
       setLoading(false);
     }
@@ -79,6 +101,7 @@ export default function LoginScreen() {
           {error && (
             <Text style={styles.errorText}>{error}</Text>
           )}
+          {info && <Text style={styles.infoText}>{info}</Text>}
  
           <TouchableOpacity
             style={styles.loginBtn}
@@ -89,6 +112,10 @@ export default function LoginScreen() {
               ? <ActivityIndicator color={colors.textPrimary} />
               : <Text style={styles.loginText}>Giriş Yap</Text>
             }
+          </TouchableOpacity>
+ 
+          <TouchableOpacity onPress={handleResetPassword} disabled={loading}>
+            <Text style={styles.registerLink}>Şifremi unuttum</Text>
           </TouchableOpacity>
  
           <TouchableOpacity onPress={() => router.push('/(auth)/register')}>
@@ -104,6 +131,7 @@ export default function LoginScreen() {
 }
  
 const styles = StyleSheet.create({
+  infoText: { color: colors.success, fontSize: 13, textAlign: 'center' },
   container: {
     flex: 1,
     backgroundColor: colors.background,

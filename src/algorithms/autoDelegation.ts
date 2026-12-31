@@ -2,6 +2,8 @@
 // LUMINA — Otomatik Görev Atama Algoritması
  
 import { Task, TeamRole } from '@/types/Task';
+import { normalizeName } from '@/utils/nameUtils';
+import { getLeastLoadedUser } from './workloadBalancer';
  
 // ─── Mesajdan @ Kullanıcısını Çıkar ──────────────────────────
 export const extractAssignee = (message: string): string | null => {
@@ -9,12 +11,22 @@ export const extractAssignee = (message: string): string | null => {
   return match ? `@${match[1]}` : null;
 };
  
-// ─── İsmi Karşılaştırma İçin Sadeleştir ─────────────────────
-// "@Ayşe Yılmaz" ve "ayşeyılmaz" aynı kişi sayılır
-const normalizeName = (name: string): string =>
-  name.replace(/[@\s]/g, '').toLocaleLowerCase('tr-TR');
+// ─── Atanan İsmi Kayıtlı Kullanıcıyla Eşleştir ───────────────
+export const findUserByName = <T extends { displayName: string }>(
+  assignee: string,
+  users: T[]
+): T | undefined => {
+  const name = normalizeName(assignee);
+  const exact = users.find((u) => normalizeName(u.displayName ?? '') === name);
+  if (exact) return exact;
  
-// ─── Atanan İsimden Kullanıcı ID'si Bul ──────────────────────
+  // "@Ali" yazılmışsa ve ekipte adı Ali olan tek kişi varsa odur
+  const byFirstName = users.filter(
+    (u) => normalizeName((u.displayName ?? '').trim().split(/\s+/)[0]) === name
+  );
+  return byFirstName.length === 1 ? byFirstName[0] : undefined;
+};
+ 
 export const resolveAssigneeId = (
   assignee: string,
   users: { uid: string; displayName: string }[]
@@ -22,9 +34,8 @@ export const resolveAssigneeId = (
   const name = normalizeName(assignee ?? '');
   if (!name || name === normalizeName('Atanmadı')) return '';
  
-  const match = users.find((u) => normalizeName(u.displayName ?? '') === name);
   // Kayıtlı değilse isimden sabit bir anahtar üret (çakışma kontrolü yine çalışsın)
-  return match ? match.uid : `name:${name}`;
+  return findUserByName(assignee, users)?.uid ?? `name:${name}`;
 };
  
 // ─── Role Göre Görev Kategorisi ──────────────────────────────
@@ -43,30 +54,29 @@ export const getTaskCategoryByRole = (role: TeamRole): string[] => {
   }
 };
  
+// ─── Metni Küçük Harfli Kelimelere Ayır ─────────────────────
+// Türkçe ve İngilizce kurallar birlikte: "İnceleme" → "inceleme", "API" → "api"
+const toWords = (text: string): string[] =>
+  [text.toLocaleLowerCase('tr-TR'), text.toLowerCase()].flatMap((t) =>
+    t.split(/[^a-zçğıöşü0-9]+/)
+  );
+ 
 // ─── En Uygun Kişiyi Bul ─────────────────────────────────────
+// Görev metnine uyan roldeki kişiler arasından en az aktif görevi olanı seçer
 export const findBestAssignee = (
-  taskTitle: string,
+  taskText: string,
   availableUsers: { uid: string; displayName: string; role: TeamRole }[],
   existingTasks: Task[]
 ): string | null => {
-  const titleLower = taskTitle.toLowerCase();
+  const words = toWords(taskText);
  
   // Göreve uygun role sahip kullanıcıları bul
-  const suitable = availableUsers.filter((user) => {
-    const keywords = getTaskCategoryByRole(user.role);
-    return keywords.some((kw) => titleLower.includes(kw));
-  });
+  const suitable = availableUsers.filter((user) =>
+    getTaskCategoryByRole(user.role).some((kw) =>
+      words.some((word) => word.startsWith(kw))
+    )
+  );
  
-  if (suitable.length === 0) return null;
- 
-  // En az görevi olan kişiyi seç
-  const withTaskCount = suitable.map((user) => ({
-    ...user,
-    taskCount: existingTasks.filter(
-      (t) => t.assigneeId === user.uid && t.status !== 'done'
-    ).length,
-  }));
- 
-  withTaskCount.sort((a, b) => a.taskCount - b.taskCount);
-  return withTaskCount[0].uid;
+  // En az yüklü olanı seç
+  return getLeastLoadedUser(existingTasks, suitable);
 };

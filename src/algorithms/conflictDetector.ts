@@ -30,17 +30,15 @@ export const detectConflict = (
   const assigneeTasks = existingTasks.filter(
     (task) =>
       task.assigneeId === newAssigneeId &&
+      task.acceptance !== 'rejected' &&
       task.status !== 'done'
   );
  
   for (const task of assigneeTasks) {
     const existingDeadline = new Date(task.deadline);
  
-    // Aynı gün ve 2 saat içinde deadline varsa çakışma var
-    if (
-      isSameDay(newDeadline, existingDeadline) &&
-      isWithinTwoHours(newDeadline, existingDeadline)
-    ) {
+    // 2 saat içinde deadline varsa çakışma var (gece yarısını aşsa bile)
+    if (isWithinTwoHours(newDeadline, existingDeadline)) {
       return {
         hasConflict: true,
         conflictingTaskId: task.id,
@@ -63,11 +61,26 @@ export const checkWorkloadLimit = (
   const sameDay = existingTasks.filter(
     (task) =>
       task.assigneeId === newAssigneeId &&
+      task.acceptance !== 'rejected' &&
       task.status !== 'done' &&
       isSameDay(new Date(task.deadline), newDeadline)
   );
  
-  // Aynı günde 3'ten fazla görev varsa aşım var
+  // O gün zaten 3 görev varsa yeni görev limiti aşar
   return sameDay.length >= 3;
 };
  
+// ─── Göreve Ait Uyarı (çakışma, yoksa günlük limit) ──────────
+export const getTaskWarning = (
+  task: { deadline: Date; assigneeId: string },
+  existingTasks: Task[]
+): ConflictWarning | null => {
+  if (!task.assigneeId) return null; // Kimseye atanmamış
+ 
+  const conflict = detectConflict(task.deadline, task.assigneeId, existingTasks);
+  if (conflict.hasConflict) return conflict;
+ 
+  return checkWorkloadLimit(task.deadline, task.assigneeId, existingTasks)
+    ? { hasConflict: true, message: '⚠️ Bu kişinin o gün zaten 3 görevi var!' }
+    : null;
+};
