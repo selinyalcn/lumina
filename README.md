@@ -8,6 +8,12 @@ Form doldurmak yerine ne yapılacağını yazarsınız:
 
 LUMINA bu mesajı başlık, sorumlu, teslim tarihi, öncelik ve alt görevler içeren bir göreve çevirir, çakışma varsa uyarır ve onayınızdan sonra panoya ekler. Başkasına atanan görev, o kişi kabul edince başlar.
 
+## Ekran görüntüleri
+
+| Görev kabulü | Biten alt görevler | Görev düzenleme |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/board.jpg" width="240" alt="Kabul bekleyen görevlerin göründüğü Kanban panosu"> | <img src="docs/screenshots/completed.jpg" width="240" alt="Biten görev ve tek tek görünen alt görevler"> | <img src="docs/screenshots/edit.jpg" width="240" alt="Başlık, öncelik ve teslim zamanı düzenleme ekranı"> |
+
 ## Özellikler
 
 - **Projeler:** Görevler projelere ayrılır, var olan projeye istenildiği zaman yeni görev eklenir. Projenin sahibi adını değiştirebilir veya projeyi silebilir.
